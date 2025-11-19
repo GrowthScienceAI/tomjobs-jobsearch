@@ -61,3 +61,13 @@
 ## Bug Fixes
 - [x] Fix jobApplications insert error - missing jobId parameter
 - [x] Fix nested anchor tag error in Navigation component
+
+## Remove Authentication Features
+- [x] Remove login/logout from Navigation component
+- [x] Remove Saved Jobs page and functionality
+- [x] Remove Applications page and functionality
+- [x] Remove Search History functionality
+- [x] Remove Saved Searches functionality
+- [x] Update JobSearch page to remove save/track buttons
+- [x] Remove authentication-related routes from App.tsx
+- [x] Simplify navigation to only show Search

@@ -88,14 +88,13 @@ describe("jobs.search", () => {
     expect(Array.isArray(result.jobs)).toBe(true);
   }, 20000);
 
-  it("should track search history for authenticated users", async () => {
-    const user = createTestUser();
-    const ctx = createTestContext(user);
+  it("should return valid job results with application URLs", async () => {
+    const ctx = createTestContext();
     const caller = appRouter.createCaller(ctx);
 
     const result = await caller.jobs.search({
-      query: "product manager",
-      location: "Seattle",
+      query: "software developer",
+      location: "Austin",
       category: undefined,
       experienceLevel: undefined,
       workArrangement: undefined,
@@ -106,103 +105,16 @@ describe("jobs.search", () => {
     });
 
     expect(result).toBeDefined();
+    expect(result.jobs).toBeDefined();
     
-    // Verify search history was created
-    const history = await caller.searchHistory.list();
-    expect(history).toBeDefined();
-    expect(Array.isArray(history)).toBe(true);
+    // Verify all jobs have application URLs
+    if (result.jobs.length > 0) {
+      result.jobs.forEach(job => {
+        expect(job.applicationUrl).toBeTruthy();
+        expect(job.applicationUrl).toMatch(/^https?:\/\//);
+      });
+    }
   }, 20000);
 });
 
-describe("savedJobs", () => {
-  it("should require authentication to list saved jobs", async () => {
-    const ctx = createTestContext(); // No user
-    const caller = appRouter.createCaller(ctx);
 
-    await expect(caller.savedJobs.list()).rejects.toThrow();
-  });
-
-  it("should require authentication to save a job", async () => {
-    const ctx = createTestContext(); // No user
-    const caller = appRouter.createCaller(ctx);
-
-    const jobData = {
-      externalId: "test_job_1",
-      title: "Software Engineer",
-      company: "Test Company",
-      location: "San Francisco, CA",
-      description: "Test job description",
-      applicationUrl: "https://example.com/apply",
-      sourceBoard: "test",
-      isRemote: false,
-    };
-
-    await expect(
-      caller.savedJobs.save({ jobData, notes: undefined })
-    ).rejects.toThrow();
-  });
-});
-
-describe("applications", () => {
-  it("should require authentication to list applications", async () => {
-    const ctx = createTestContext(); // No user
-    const caller = appRouter.createCaller(ctx);
-
-    await expect(caller.applications.list()).rejects.toThrow();
-  });
-
-  it("should require authentication to create an application", async () => {
-    const ctx = createTestContext(); // No user
-    const caller = appRouter.createCaller(ctx);
-
-    const jobData = {
-      externalId: "test_job_2",
-      title: "Product Manager",
-      company: "Test Company",
-      location: "New York, NY",
-      description: "Test job description",
-      applicationUrl: "https://example.com/apply",
-      sourceBoard: "test",
-      isRemote: false,
-    };
-
-    await expect(
-      caller.applications.create({ 
-        jobData, 
-        status: "applied",
-        notes: undefined 
-      })
-    ).rejects.toThrow();
-  });
-});
-
-describe("searchHistory", () => {
-  it("should require authentication to view search history", async () => {
-    const ctx = createTestContext(); // No user
-    const caller = appRouter.createCaller(ctx);
-
-    await expect(caller.searchHistory.list()).rejects.toThrow();
-  });
-});
-
-describe("savedSearches", () => {
-  it("should require authentication to list saved searches", async () => {
-    const ctx = createTestContext(); // No user
-    const caller = appRouter.createCaller(ctx);
-
-    await expect(caller.savedSearches.list()).rejects.toThrow();
-  });
-
-  it("should require authentication to create a saved search", async () => {
-    const ctx = createTestContext(); // No user
-    const caller = appRouter.createCaller(ctx);
-
-    await expect(
-      caller.savedSearches.create({
-        name: "My Search",
-        query: "developer",
-        filters: {},
-      })
-    ).rejects.toThrow();
-  });
-});
