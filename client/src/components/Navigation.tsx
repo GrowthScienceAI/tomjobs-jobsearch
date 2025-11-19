@@ -32,10 +32,10 @@ export default function Navigation() {
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <Link href="/">
-            <a className="flex items-center gap-2 font-bold text-xl text-slate-900 hover:text-primary transition-colors">
+            <span className="flex items-center gap-2 font-bold text-xl text-slate-900 hover:text-primary transition-colors cursor-pointer">
               <Search className="h-6 w-6" />
               {APP_TITLE}
-            </a>
+            </span>
           </Link>
 
           {/* Navigation Links */}
@@ -48,8 +48,8 @@ export default function Navigation() {
 
               return (
                 <Link key={item.path} href={item.path}>
-                  <a
-                    className={`flex items-center gap-2 text-sm font-medium transition-colors ${
+                  <span
+                    className={`flex items-center gap-2 text-sm font-medium transition-colors cursor-pointer ${
                       isActive
                         ? "text-primary"
                         : "text-slate-600 hover:text-slate-900"
@@ -57,7 +57,7 @@ export default function Navigation() {
                   >
                     <Icon className="h-4 w-4" />
                     {item.label}
-                  </a>
+                  </span>
                 </Link>
               );
             })}

@@ -106,8 +106,23 @@ export async function getUserByOpenId(openId: string) {
 export async function createJob(job: InsertJob) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const result = await db.insert(jobs).values(job);
-  return result;
+  
+  // Try to insert, if duplicate exists, get the existing job
+  const result = await db.insert(jobs).values(job).onDuplicateKeyUpdate({
+    set: {
+      updatedAt: new Date(),
+    },
+  });
+  
+  // If insertId is 0, it means the job already existed, so we need to fetch it
+  if (result[0].insertId === 0) {
+    const existingJob = await db.select().from(jobs).where(eq(jobs.externalId, job.externalId)).limit(1);
+    if (existingJob.length > 0) {
+      return { insertId: existingJob[0].id };
+    }
+  }
+  
+  return result[0];
 }
 
 export async function getJobById(jobId: number) {

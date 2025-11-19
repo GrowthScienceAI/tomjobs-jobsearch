@@ -57,3 +57,7 @@
 - [x] Add loading skeletons
 - [x] Implement toast notifications for user actions
 - [ ] Add job detail modal/page
+
+## Bug Fixes
+- [x] Fix jobApplications insert error - missing jobId parameter
+- [x] Fix nested anchor tag error in Navigation component
