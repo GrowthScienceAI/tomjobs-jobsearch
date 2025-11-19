@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchAdzuna, searchGoogleJobs } from "./jobSearchService";
+import { searchAdzuna, searchJSearch } from "./jobSearchService";
 
 describe("Job Search API Integration", () => {
   it("validates Adzuna API credentials with a simple search", async () => {
@@ -30,14 +30,14 @@ describe("Job Search API Integration", () => {
     }
   }, 15000); // 15 second timeout
 
-  it("validates SerpApi credentials with a simple search", async () => {
-    const serpApiKey = process.env.SERPAPI_KEY;
+  it("validates JSearch API credentials with a simple search", async () => {
+    const jsearchApiKey = process.env.JSEARCH_API_KEY;
 
-    expect(serpApiKey).toBeDefined();
+    expect(jsearchApiKey).toBeDefined();
 
-    const result = await searchGoogleJobs(
+    const result = await searchJSearch(
       { query: "software engineer", location: "San Francisco" },
-      serpApiKey!
+      jsearchApiKey!
     );
 
     // Should return some results or at least not error

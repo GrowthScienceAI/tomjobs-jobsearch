@@ -71,3 +71,14 @@
 - [x] Update JobSearch page to remove save/track buttons
 - [x] Remove authentication-related routes from App.tsx
 - [x] Simplify navigation to only show Search
+
+## Add More Job Sources
+- [x] Research LinkedIn job API availability
+- [x] Research Indeed job API/scraping options
+- [x] Research ZipRecruiter API
+- [x] Research other job board APIs
+- [x] Replace SerpApi with JSearch API
+- [x] Update jobSearchService to use JSearch instead of SerpApi
+- [x] Request JSearch API key from user
+- [x] Test JSearch integration and verify application URLs
+- [x] Update tests to verify JSearch results

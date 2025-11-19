@@ -1,6 +1,6 @@
 /**
  * Job Search Service
- * Integrates with Adzuna and SerpApi (Google Jobs) to search for jobs
+ * Integrates with Adzuna and JSearch (Google Jobs aggregator) to search for jobs
  */
 
 import { Job, InsertJob } from "../drizzle/schema";
@@ -117,80 +117,103 @@ export async function searchAdzuna(
     return { jobs: [], totalResults: 0 };
   }
 }
-
 /**
- * Search jobs using SerpApi (Google Jobs)
+ * Search jobs using JSearch API (Google Jobs aggregator - includes LinkedIn, Indeed, Glassdoor, ZipRecruiter, etc.)
  */
-export async function searchGoogleJobs(
+export async function searchJSearch(
   filters: SearchFilters,
-  apiKey: string
-): Promise<{ jobs: NormalizedJob[]; totalResults: number; nextPageToken?: string }> {
-  const { query, location, page } = filters;
+  apiKey: string,
+  apiHost: string = 'jsearch.p.rapidapi.com'
+): Promise<{ jobs: NormalizedJob[]; totalResults: number }> {
+  const { query, location, workArrangement, page = 1 } = filters;
 
-  const params = new URLSearchParams({
-    engine: 'google_jobs',
-    q: query,
-    api_key: apiKey,
-  });
-
+  // Build search query
+  let searchQuery = query;
   if (location) {
-    params.append('location', location);
+    searchQuery += ` in ${location}`;
   }
 
-  // Note: SerpApi uses next_page_token for pagination, not page numbers
-  // For now, we'll just fetch the first page
+  const params = new URLSearchParams({
+    query: searchQuery,
+    page: page.toString(),
+    num_pages: '1',
+  });
 
-  const url = `https://serpapi.com/search?${params.toString()}`;
+  // Add remote filter if specified
+  if (workArrangement?.toLowerCase() === 'remote') {
+    params.append('remote_jobs_only', 'true');
+  }
+
+  const url = `https://${apiHost}/search?${params.toString()}`;
 
   try {
     const response = await fetch(url, {
       method: 'GET',
       headers: {
+        'X-RapidAPI-Key': apiKey,
+        'X-RapidAPI-Host': apiHost,
         'Accept': 'application/json',
       },
     });
 
     if (!response.ok) {
-      console.error(`SerpApi error: ${response.status} ${response.statusText}`);
+      console.error(`JSearch API error: ${response.status} ${response.statusText}`);
       return { jobs: [], totalResults: 0 };
     }
 
-    const data = await response.json();
+    const result = await response.json();
 
-    const jobs: NormalizedJob[] = (data.jobs_results || []).map((job: any) => {
-      // Get the first apply option link as the application URL
-      const applicationUrl = job.apply_options?.[0]?.link || job.link || '';
+    if (result.status !== 'OK' || !result.data) {
+      console.error('JSearch API returned error:', result.error || 'Unknown error');
+      return { jobs: [], totalResults: 0 };
+    }
+
+    const jobs: NormalizedJob[] = result.data.map((job: any) => {
+      // Use job_apply_link as primary application URL
+      const applicationUrl = job.job_apply_link || '';
       
+      // Determine work arrangement
+      let workArrangement = undefined;
+      if (job.job_is_remote) {
+        workArrangement = 'remote';
+      } else if (job.job_employment_type) {
+        workArrangement = job.job_employment_type.toLowerCase();
+      }
+
+      // Parse posted date
+      let postedDate = undefined;
+      if (job.job_posted_at_timestamp) {
+        postedDate = new Date(job.job_posted_at_timestamp * 1000);
+      } else if (job.job_posted_at_datetime_utc) {
+        postedDate = new Date(job.job_posted_at_datetime_utc);
+      }
+
       return {
-        externalId: `google_jobs_${job.job_id}`,
-        title: job.title || '',
-        company: job.company_name || 'Unknown Company',
-        location: job.location || '',
-        description: job.description || '',
-        salaryMin: undefined, // Google Jobs doesn't always provide structured salary
-        salaryMax: undefined,
+        externalId: `jsearch_${job.job_id}`,
+        title: job.job_title || '',
+        company: job.employer_name || 'Unknown Company',
+        location: [job.job_city, job.job_state, job.job_country].filter(Boolean).join(', '),
+        description: job.job_description || '',
+        salaryMin: job.job_min_salary,
+        salaryMax: job.job_max_salary,
         applicationUrl,
-        jobUrl: job.link || '',
-        sourceBoard: 'google_jobs',
-        postedDate: job.detected_extensions?.posted_at 
-          ? parseDateString(job.detected_extensions.posted_at) 
-          : undefined,
-        isRemote: job.location?.toLowerCase().includes('remote') || 
-                  job.detected_extensions?.work_from_home === true || false,
+        jobUrl: applicationUrl, // JSearch doesn't separate job URL from application URL
+        sourceBoard: job.job_publisher || 'jsearch',
+        postedDate,
+        isRemote: job.job_is_remote || false,
         jobCategory: undefined,
-        experienceLevel: undefined,
-        workArrangement: job.detected_extensions?.schedule_type?.toLowerCase() || undefined,
+        experienceLevel: job.job_required_experience?.experience_mentioned ? 'experienced' : undefined,
+        workArrangement,
         companySize: undefined,
       };
     });
 
     return {
       jobs,
-      totalResults: jobs.length, // Google Jobs doesn't provide total count
-      nextPageToken: data.serpapi_pagination?.next_page_token,
+      totalResults: jobs.length,
     };
   } catch (error) {
-    console.error('Error fetching from Google Jobs:', error);
+    console.error('Error fetching from JSearch:', error);
     return { jobs: [], totalResults: 0 };
   }
 }
@@ -311,7 +334,7 @@ export async function searchJobs(
   filters: SearchFilters,
   adzunaAppId?: string,
   adzunaAppKey?: string,
-  serpApiKey?: string
+  jsearchApiKey?: string
 ): Promise<SearchResult> {
   const startTime = Date.now();
   const promises: Promise<any>[] = [];
@@ -330,14 +353,14 @@ export async function searchJobs(
     boardsSearched++;
   }
 
-  // Query Google Jobs if credentials provided
-  if (serpApiKey) {
+  // Query JSearch (Google Jobs aggregator) if credentials provided
+  if (jsearchApiKey) {
     promises.push(
-      searchGoogleJobs(filters, serpApiKey)
-        .then(result => ({ source: 'google_jobs', ...result }))
-        .catch(err => {
-          console.error('Google Jobs search failed:', err);
-          return { source: 'google_jobs', jobs: [], totalResults: 0 };
+      searchJSearch(filters, jsearchApiKey)
+        .then((result: any) => ({ source: 'jsearch', ...result }))
+        .catch((err: any) => {
+          console.error('JSearch API search failed:', err);
+          return { source: 'jsearch', jobs: [], totalResults: 0 };
         })
     );
     boardsSearched++;

@@ -27,13 +27,13 @@ export const appRouter = router({
         // Get API keys from environment
         const adzunaAppId = process.env.ADZUNA_APP_ID;
         const adzunaAppKey = process.env.ADZUNA_APP_KEY;
-        const serpApiKey = process.env.SERPAPI_KEY;
+        const jsearchApiKey = process.env.JSEARCH_API_KEY;
 
         const result = await searchJobs(
           input,
           adzunaAppId,
           adzunaAppKey,
-          serpApiKey
+          jsearchApiKey
         );
 
         return result;

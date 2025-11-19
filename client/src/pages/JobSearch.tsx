@@ -116,7 +116,7 @@ export default function JobSearch() {
               </h3>
               <p className="text-slate-600 mb-6 max-w-md mx-auto">
                 Enter keywords and location to search across multiple job
-                boards including Adzuna and Google Jobs
+                boards including LinkedIn, Indeed, Glassdoor, ZipRecruiter, and more
               </p>
               <div className="flex justify-center gap-8 text-sm text-slate-500">
                 <span className="flex items-center gap-2">
@@ -189,7 +189,7 @@ export default function JobSearch() {
                       </div>
                       <div className="flex flex-col gap-2">
                         <Badge variant="secondary" className="whitespace-nowrap">
-                          {job.sourceBoard === "adzuna" ? "Adzuna" : "Google Jobs"}
+                          {job.sourceBoard === "adzuna" ? "Adzuna" : job.sourceBoard || "JSearch"}
                         </Badge>
                         {job.isRemote && (
                           <Badge variant="outline" className="whitespace-nowrap">
