@@ -1,6 +1,19 @@
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
+import { 
+  InsertUser, 
+  users, 
+  jobs, 
+  InsertJob,
+  savedJobs,
+  InsertSavedJob,
+  jobApplications,
+  InsertJobApplication,
+  searchHistory,
+  InsertSearchHistory,
+  savedSearches,
+  InsertSavedSearch
+} from "../drizzle/schema";
 import { ENV } from './_core/env';
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -89,4 +102,124 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// Job operations
+export async function createJob(job: InsertJob) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(jobs).values(job);
+  return result;
+}
+
+export async function getJobById(jobId: number) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const result = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+  return result[0];
+}
+
+export async function getJobsByIds(jobIds: number[]) {
+  const db = await getDb();
+  if (!db) return [];
+  const { inArray } = await import("drizzle-orm");
+  return db.select().from(jobs).where(inArray(jobs.id, jobIds));
+}
+
+// Saved jobs operations
+export async function saveJobForUser(userId: number, jobId: number, notes?: string) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(savedJobs).values({ userId, jobId, notes });
+  return result;
+}
+
+export async function unsaveJobForUser(userId: number, jobId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const { and } = await import("drizzle-orm");
+  await db.delete(savedJobs).where(
+    and(eq(savedJobs.userId, userId), eq(savedJobs.jobId, jobId))
+  );
+}
+
+export async function getSavedJobsForUser(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(savedJobs).where(eq(savedJobs.userId, userId));
+}
+
+export async function isJobSavedByUser(userId: number, jobId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const { and } = await import("drizzle-orm");
+  const result = await db.select().from(savedJobs).where(
+    and(eq(savedJobs.userId, userId), eq(savedJobs.jobId, jobId))
+  ).limit(1);
+  return result.length > 0;
+}
+
+// Job applications operations
+export async function createJobApplication(application: InsertJobApplication) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(jobApplications).values(application);
+  return result;
+}
+
+export async function getJobApplicationsForUser(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(jobApplications).where(eq(jobApplications.userId, userId));
+}
+
+export async function updateJobApplicationStatus(
+  applicationId: number,
+  status: string,
+  notes?: string
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(jobApplications)
+    .set({ status, notes, updatedAt: new Date() })
+    .where(eq(jobApplications.id, applicationId));
+}
+
+// Search history operations
+export async function createSearchHistory(search: InsertSearchHistory) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(searchHistory).values(search);
+  return result;
+}
+
+export async function getSearchHistoryForUser(userId: number, limit = 50) {
+  const db = await getDb();
+  if (!db) return [];
+  const { desc } = await import("drizzle-orm");
+  return db.select().from(searchHistory)
+    .where(eq(searchHistory.userId, userId))
+    .orderBy(desc(searchHistory.createdAt))
+    .limit(limit);
+}
+
+// Saved searches operations
+export async function createSavedSearch(search: InsertSavedSearch) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(savedSearches).values(search);
+  return result;
+}
+
+export async function getSavedSearchesForUser(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(savedSearches).where(eq(savedSearches.userId, userId));
+}
+
+export async function deleteSavedSearch(searchId: number, userId: number) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const { and } = await import("drizzle-orm");
+  await db.delete(savedSearches).where(
+    and(eq(savedSearches.id, searchId), eq(savedSearches.userId, userId))
+  );
+}
